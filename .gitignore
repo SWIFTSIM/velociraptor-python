@@ -12,6 +12,9 @@ dist/*
 *.png
 *.mp4
 
+# Test data
+test_data/*
+
 # MacOS
 *.DS_Store
 
