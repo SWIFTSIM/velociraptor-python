@@ -8,7 +8,7 @@ and reading files.
 """
 
 from unyt import unyt_quantity, unyt_array
-from numpy import tanh, log10, logical_and
+from numpy import atleast_1d, tanh, log10, logical_and
 from matplotlib.pyplot import Axes
 from matplotlib import rcParams
 
@@ -119,6 +119,44 @@ def load_cosmology(handle: h5py.File):
         )
 
     return cosmology
+
+
+def as_data_points(values: unyt_array, scatter: Union[unyt_array, None]):
+    """
+    Ensures that the values and their scatter are arrays, even if there is
+    only a single data point. That is often given as a scalar, for instance
+    when it is read from a table with only one row.
+
+    Parameters
+    ----------
+
+    values: unyt_array
+        The data points along one axis, or a scalar for a single data point.
+
+    scatter: Union[unyt_array, None]
+        The scatter of the data points. For a single data point, this can also
+        be a scalar, or the two values of the lower and upper scatter.
+
+    Returns
+    -------
+
+    values: unyt_array
+        The data points as an array of length N.
+
+    scatter: Union[unyt_array, None]
+        The scatter in a shape that can be passed to plt.errorbar.
+    """
+
+    values = atleast_1d(values)
+
+    if scatter is not None:
+        scatter = atleast_1d(scatter)
+
+        # Lower and upper scatter of a single data point, this has to be 2XN
+        if values.shape == (1,) and scatter.shape == (2,):
+            scatter = scatter.reshape(2, 1)
+
+    return values, scatter
 
 
 class ObservationalData(object):
@@ -329,6 +367,10 @@ class ObservationalData(object):
         except KeyError:
             self.upper_limits = None
 
+        # A single data point may have been written as a scalar
+        self.x, self.x_scatter = as_data_points(self.x, self.x_scatter)
+        self.y, self.y_scatter = as_data_points(self.y, self.y_scatter)
+
         with h5py.File(filename, "r") as handle:
             metadata = handle[f"{prefix}metadata"].attrs
 
@@ -439,7 +481,8 @@ class ObservationalData(object):
         ----------
 
         array: unyt_array
-            The array of (horizontal) data points, including units.
+            The array of (horizontal) data points, including units. Can be
+            a scalar for a single data point.
 
         scatter: Union[unyt_array, None]
             The array of scatter (1XN or 2XN) in the horizontal
@@ -451,6 +494,8 @@ class ObservationalData(object):
         description: str
             Short description of the data, e.g. Stellar Masses
         """
+
+        array, scatter = as_data_points(array, scatter)
 
         self.x = array
         self.x_units = array.units
@@ -480,7 +525,8 @@ class ObservationalData(object):
         ----------
 
         array: unyt_array
-            The array of (vertical) data points, including units.
+            The array of (vertical) data points, including units. Can be
+            a scalar for a single data point.
 
         scatter: Union[unyt_array, None]
             The array of scatter (1XN or 2XN) in the vertical
@@ -501,6 +547,8 @@ class ObservationalData(object):
             The default is None, meaning no data point is an upper limit.
         """
 
+        array, scatter = as_data_points(array, scatter)
+
         self.y = array
         self.y_units = array.units
         self.y_comoving = comoving
@@ -511,7 +559,7 @@ class ObservationalData(object):
 
             # Check for invalid input
             if uplims is not None:
-                if sum(logical_and(lolims, uplims)):
+                if logical_and(lolims, uplims).any():
                     raise RuntimeError(
                         "Entries of the unyt arrays representing lower and upper limits must be "
                         "of 'bool' type and cannot both be 'True' for the same data points."
