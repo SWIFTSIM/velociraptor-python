@@ -66,7 +66,7 @@ def load_yaml_line_data(
     for path, name in zip(paths, names):
         try:
             with open(path, "r") as handle:
-                data[name] = yaml.load(handle, Loader=yaml.Loader)
+                data[name] = yaml.safe_load(handle)
         except (OSError, FileNotFoundError):
             data[name] = {}
 
