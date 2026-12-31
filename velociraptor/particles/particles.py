@@ -57,7 +57,7 @@ class VelociraptorGroups(object):
         halo.
         """
 
-        if catalogue.mask is not Ellipsis:
+        if catalogue is not None and catalogue.mask is not Ellipsis:
             raise ValueError("VelociraptorGroups not compatible with masked catalogue.")
 
         self.filename = filename
